@@ -1,0 +1,263 @@
+# ================================
+# Docker Compose Configuration
+# Inventory Management System
+# ================================
+#
+# USAGE:
+#   Development (H2 in-memory):
+#     docker-compose up
+#     docker-compose up -d  (detached mode)
+#
+#   Production (with PostgreSQL):
+#     docker-compose --profile production up
+#     docker-compose --profile production up -d
+#
+#   Stop services:
+#     docker-compose down
+#
+#   Stop and remove volumes:
+#     docker-compose down -v
+#
+#   View logs:
+#     docker-compose logs -f
+#     docker-compose logs -f app
+#     docker-compose logs -f postgres
+#
+#   Rebuild services:
+#     docker-compose up --build
+#
+# ================================
+
+version: '3.8'
+
+services:
+  # ================================
+  # Application Service
+  # ================================
+  app:
+    image: inventory-management:latest
+    container_name: inventory-app
+
+    # Build configuration (uncomment to build from source)
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    # Port mapping: host:container
+    ports:
+      - "8080:8080"
+
+    # Environment variables for configuration
+    environment:
+      # Spring Profile (default uses H2 in-memory database)
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE:-default}
+
+      # JVM memory settings (adjust based on your needs)
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC"
+
+      # Database configuration (overridden in production profile)
+      SPRING_DATASOURCE_URL: ${DATABASE_URL:-jdbc:h2:mem:inventorydb}
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USER:-sa}
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-}
+
+      # Hibernate settings
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${SHOW_SQL:-false}
+
+      # Application settings
+      SERVER_PORT: 8080
+      LOGGING_LEVEL_ROOT: ${LOG_LEVEL:-INFO}
+      LOGGING_LEVEL_COM_WORKSHOP_INVENTORY: ${APP_LOG_LEVEL:-DEBUG}
+
+    # Volume mounts for persistence
+    volumes:
+      # Persist application logs
+      - ./logs:/app/logs
+      # Optional: Mount application.properties for runtime config changes
+      # - ./src/main/resources/application.properties:/app/config/application.properties:ro
+
+    # Restart policy
+    # - no: Never restart
+    # - always: Always restart
+    # - on-failure: Restart only on failure
+    # - unless-stopped: Always restart unless manually stopped
+    restart: unless-stopped
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+
+    # Resource limits (uncomment to set limits)
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: '1.0'
+    #       memory: 1G
+    #     reservations:
+    #       cpus: '0.5'
+    #       memory: 512M
+
+    # Depends on database service (only in production profile)
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    # Network configuration
+    networks:
+      - inventory-network
+
+  # ================================
+  # PostgreSQL Database Service
+  # (Production Profile Only)
+  # ================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: inventory-postgres
+    profiles:
+      - production
+
+    # Port mapping (optional, for external access)
+    ports:
+      - "5432:5432"
+
+    # Environment variables
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-inventorydb}
+      POSTGRES_USER: ${POSTGRES_USER:-inventory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inventory_pass_change_me}
+      # Performance tuning
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+
+    # Volume for data persistence
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Optional: Init scripts
+      # - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    # Restart policy
+    restart: unless-stopped
+
+    # Health check
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-inventory}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    # Network configuration
+    networks:
+      - inventory-network
+
+    # Resource limits (uncomment to set limits)
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: '0.5'
+    #       memory: 512M
+
+  # ================================
+  # PgAdmin Service (Optional)
+  # Database Administration Tool
+  # ================================
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: inventory-pgadmin
+    profiles:
+      - production
+      - tools
+
+    ports:
+      - "5050:80"
+
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+
+    restart: unless-stopped
+
+    depends_on:
+      - postgres
+
+    networks:
+      - inventory-network
+
+# ================================
+# Networks
+# ================================
+networks:
+  inventory-network:
+    driver: bridge
+    name: inventory-network
+
+# ================================
+# Volumes
+# ================================
+volumes:
+  # PostgreSQL data volume
+  postgres-data:
+    driver: local
+    name: inventory-postgres-data
+
+  # PgAdmin data volume
+  pgadmin-data:
+    driver: local
+    name: inventory-pgadmin-data
+
+# ================================
+# Configuration Examples
+# ================================
+#
+# 1. DEVELOPMENT MODE (H2 Database):
+#    Uses in-memory H2 database, no persistence
+#
+#    docker-compose up
+#
+#    Access:
+#      - App: http://localhost:8080
+#
+# 2. PRODUCTION MODE (PostgreSQL):
+#    Uses PostgreSQL for data persistence
+#
+#    docker-compose --profile production up
+#
+#    Access:
+#      - App: http://localhost:8080
+#      - PostgreSQL: localhost:5432
+#
+# 3. WITH DATABASE TOOLS:
+#    Includes PgAdmin for database management
+#
+#    docker-compose --profile production --profile tools up
+#
+#    Access:
+#      - App: http://localhost:8080
+#      - PgAdmin: http://localhost:5050
+#        Login: admin@example.com / admin
+#
+# 4. ENVIRONMENT VARIABLES:
+#    Create .env file in project root:
+#
+#    SPRING_PROFILE=prod
+#    DATABASE_URL=jdbc:postgresql://postgres:5432/inventorydb
+#    DATABASE_USER=inventory
+#    DATABASE_PASSWORD=secure_password
+#    POSTGRES_DB=inventorydb
+#    POSTGRES_USER=inventory
+#    POSTGRES_PASSWORD=secure_password
+#    LOG_LEVEL=INFO
+#    APP_LOG_LEVEL=DEBUG
+#
+# 5. SCALE SERVICES (future):
+#    docker-compose up --scale app=3
+#    (Requires load balancer configuration)
+#
+# ================================

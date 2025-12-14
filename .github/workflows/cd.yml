@@ -1,0 +1,95 @@
+# ================================
+# GitHub Actions CD Workflow
+# Continuous Deployment Pipeline
+# ================================
+name: CD Pipeline
+
+# Trigger on successful CI completion and tags
+on:
+  # Trigger on tags (releases)
+  push:
+    tags:
+      - 'v*.*.*'
+
+  # Trigger on successful completion of CI workflow
+  workflow_run:
+    workflows: ["CI/CD Pipeline"]
+    types:
+      - completed
+    branches:
+      - main
+
+  # Allow manual deployment
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+env:
+  DOCKER_IMAGE_NAME: inventory-management
+  REGISTRY: ghcr.io
+
+jobs:
+  # ================================
+  # Job 1: Deploy to Staging
+  # ================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    environment:
+      name: staging
+      url: https://staging.inventory.example.com
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Staging
+        run: |
+          echo "Deploying to staging environment..."
+          # Add your deployment commands here
+          # Examples:
+          # - kubectl apply -f k8s/staging/
+          # - docker-compose -f docker-compose.staging.yml up -d
+          # - aws ecs update-service ...
+
+      - name: Run Smoke Tests
+        run: |
+          echo "Running smoke tests..."
+          curl -f https://staging.inventory.example.com/actuator/health || exit 1
+
+  # ================================
+  # Job 2: Deploy to Production
+  # ================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment:
+      name: production
+      url: https://inventory.example.com
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Production
+        run: |
+          echo "Deploying to production environment..."
+          # Add your production deployment commands here
+
+      - name: Run Smoke Tests
+        run: |
+          echo "Running production smoke tests..."
+          curl -f https://inventory.example.com/actuator/health || exit 1
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          generate_release_notes: true

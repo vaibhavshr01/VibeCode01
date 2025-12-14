@@ -1,0 +1,81 @@
+# ================================
+# .dockerignore
+# ================================
+# Excludes files from Docker build context to:
+# - Speed up builds (smaller context = faster upload)
+# - Reduce image size
+# - Prevent sensitive files from being included
+# ================================
+
+# Maven build outputs (will be built inside container)
+target/
+*.jar
+*.war
+*.ear
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+*.swp
+*.swo
+*~
+
+# Git files (not needed in container)
+.git/
+.gitignore
+.gitattributes
+
+# CI/CD files
+.github/
+.gitlab-ci.yml
+Jenkinsfile
+
+# Documentation (not needed at runtime)
+*.md
+docs/
+*.pdf
+
+# Test files (tests run during build, not needed in final image)
+src/test/
+
+# Environment files (should be provided at runtime)
+.env
+.env.*
+*.properties.local
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+*.cache
+
+# Docker files (don't need these inside the image)
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Node modules (if any frontend build tools)
+node_modules/
+npm-debug.log*
+
+# Package manager files
+mvnw
+mvnw.cmd
+.mvn/
+
+# Claude Code files
+.claude/

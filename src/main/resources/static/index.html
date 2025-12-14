@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Management Dashboard</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --light-bg: #ecf0f1;
+            --card-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+            padding-bottom: 2rem;
+        }
+
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: white !important;
+        }
+
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--secondary-color);
+        }
+
+        /* Summary Cards */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .summary-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--card-shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .summary-card-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .summary-card-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .summary-card-label {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-primary { border-left: 4px solid var(--primary-color); }
+        .card-primary .summary-card-icon { color: var(--primary-color); }
+
+        .card-success { border-left: 4px solid var(--success-color); }
+        .card-success .summary-card-icon { color: var(--success-color); }
+
+        .card-warning { border-left: 4px solid var(--warning-color); }
+        .card-warning .summary-card-icon { color: var(--warning-color); }
+
+        .card-danger { border-left: 4px solid var(--danger-color); }
+        .card-danger .summary-card-icon { color: var(--danger-color); }
+
+        /* Content Cards */
+        .content-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 2rem;
+        }
+
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        .custom-table {
+            margin-bottom: 0;
+        }
+
+        .custom-table thead {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .custom-table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        /* Utilization Bars */
+        .utilization-item {
+            margin-bottom: 1.5rem;
+        }
+
+        .utilization-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .utilization-location {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+        }
+
+        .utilization-bar-container {
+            height: 30px;
+            background-color: #ecf0f1;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .utilization-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success-color) 0%, var(--secondary-color) 100%);
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: white;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .utilization-bar.high { background: linear-gradient(90deg, var(--warning-color) 0%, var(--danger-color) 100%); }
+        .utilization-bar.medium { background: linear-gradient(90deg, var(--secondary-color) 0%, var(--warning-color) 100%); }
+
+        /* Badges */
+        .badge-custom {
+            padding: 0.4rem 0.8rem;
+            font-weight: 500;
+        }
+
+        /* Loading Spinner */
+        .spinner-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .summary-cards {
+                grid-template-columns: 1fr;
+            }
+
+            .navbar-brand {
+                font-size: 1.2rem;
+            }
+        }
+
+        /* Alert Styles */
+        .alert-item {
+            padding: 1rem;
+            border-left: 4px solid var(--danger-color);
+            background-color: #fff5f5;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+        }
+
+        .alert-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .alert-product {
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .alert-warehouse {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+        }
+
+        /* Chart Styles */
+        .chart-container {
+            position: relative;
+            height: 350px;
+            margin-top: 1rem;
+        }
+
+        .chart-wrapper {
+            padding: 0.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+
+        /* Footer Styles */
+        .dashboard-footer {
+            background: white;
+            padding: 1.5rem 2rem;
+            margin-top: 3rem;
+            border-top: 1px solid #ecf0f1;
+            box-shadow: 0 -2px 4px rgba(0,0,0,0.05);
+        }
+
+        .footer-link {
+            color: #7f8c8d;
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .footer-link:hover {
+            color: var(--secondary-color);
+            text-decoration: underline;
+        }
+
+        /* Refresh Button Animations */
+        #refreshBtn {
+            transition: all 0.3s ease;
+            border-width: 2px;
+        }
+
+        #refreshBtn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+
+        #refreshBtn:active {
+            transform: scale(0.95);
+        }
+
+        #refreshBtn.refreshing {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        #refreshBtn.refreshing i {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Enhanced Card Hover Effects */
+        .content-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .content-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        /* Table Row Hover Enhancement */
+        .custom-table tbody tr {
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .custom-table tbody tr:hover {
+            background-color: #f0f8ff !important;
+            transform: scale(1.01);
+        }
+
+        /* Alert Item Animations */
+        .alert-item {
+            transition: all 0.3s ease;
+            border-left-width: 4px;
+        }
+
+        .alert-item:hover {
+            border-left-width: 8px;
+            box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
+            transform: translateX(5px);
+        }
+
+        /* Alert Color Coding */
+        .alert-item.critical {
+            border-left-color: #c0392b;
+            background-color: #ffebee;
+        }
+
+        .alert-item.critical:hover {
+            box-shadow: 0 2px 8px rgba(192, 57, 43, 0.3);
+        }
+
+        .alert-item.warning {
+            border-left-color: #f39c12;
+            background-color: #fff8e1;
+        }
+
+        .alert-item.warning:hover {
+            box-shadow: 0 2px 8px rgba(243, 156, 18, 0.3);
+        }
+
+        /* Badge Pulse Animation for Critical Alerts */
+        .badge-critical {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        /* Loading Animation Enhancement */
+        .spinner-border {
+            animation: spinner-border 0.75s linear infinite;
+        }
+
+        /* Smooth Transitions for All Interactive Elements */
+        a, button, .badge, .utilization-bar {
+            transition: all 0.3s ease;
+        }
+
+        /* Summary Card Value Animation on Update */
+        .summary-card-value {
+            transition: color 0.3s ease, transform 0.3s ease;
+        }
+
+        .summary-card-value.updating {
+            color: var(--secondary-color);
+            transform: scale(1.1);
+        }
+
+        /* Last Updated Timestamp Fade In */
+        #lastUpdated {
+            transition: opacity 0.3s ease;
+        }
+
+        #lastUpdated.updating {
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="bi bi-boxes"></i> Inventory Management Dashboard
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">Reports</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">Settings</a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center ms-3">
+                    <span class="text-white-50 small me-3" id="lastUpdated">
+                        <i class="bi bi-clock"></i> Loading...
+                    </span>
+                    <button class="btn btn-outline-light btn-sm" id="refreshBtn" onclick="manualRefresh()">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Dashboard Container -->
+    <div class="dashboard-container">
+
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="summary-card card-primary">
+                <div class="summary-card-icon">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+                <div class="summary-card-value" id="totalProducts">0</div>
+                <div class="summary-card-label">Total Products</div>
+            </div>
+
+            <div class="summary-card card-success">
+                <div class="summary-card-icon">
+                    <i class="bi bi-building"></i>
+                </div>
+                <div class="summary-card-value" id="totalWarehouses">3</div>
+                <div class="summary-card-label">Warehouses</div>
+            </div>
+
+            <div class="summary-card card-warning">
+                <div class="summary-card-icon">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+                <div class="summary-card-value" id="lowStockCount">0</div>
+                <div class="summary-card-label">Low Stock Items</div>
+            </div>
+
+            <div class="summary-card card-danger">
+                <div class="summary-card-icon">
+                    <i class="bi bi-currency-dollar"></i>
+                </div>
+                <div class="summary-card-value" id="totalValue">$0</div>
+                <div class="summary-card-label">Total Inventory Value</div>
+            </div>
+        </div>
+
+        <!-- Grid Layout for Main Content -->
+        <div class="row">
+            <!-- Inventory Value by Category -->
+            <div class="col-lg-6 mb-4">
+                <div class="content-card">
+                    <h2 class="section-title">
+                        <i class="bi bi-pie-chart"></i> Inventory Value by Category
+                    </h2>
+                    <div id="categoryValueContent">
+                        <div class="spinner-container">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Products -->
+            <div class="col-lg-6 mb-4">
+                <div class="content-card">
+                    <h2 class="section-title">
+                        <i class="bi bi-trophy"></i> Top Products by Quantity
+                    </h2>
+                    <div id="topProductsContent">
+                        <div class="spinner-container">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Warehouse Utilization -->
+            <div class="col-lg-6 mb-4">
+                <div class="content-card">
+                    <h2 class="section-title">
+                        <i class="bi bi-speedometer2"></i> Warehouse Utilization
+                    </h2>
+                    <div id="warehouseUtilizationContent">
+                        <div class="spinner-container">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Low Stock Alerts -->
+            <div class="col-lg-6 mb-4">
+                <div class="content-card">
+                    <h2 class="section-title">
+                        <i class="bi bi-exclamation-circle"></i> Low Stock Alerts
+                    </h2>
+                    <div id="lowStockAlertsContent">
+                        <div class="spinner-container">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="dashboard-footer">
+        <div class="container-fluid">
+            <div class="row">
+                <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
+                    <span class="text-muted">
+                        <i class="bi bi-boxes"></i> Inventory Management System v1.0
+                    </span>
+                </div>
+                <div class="col-md-6 text-center text-md-end">
+                    <span class="text-muted me-3">
+                        <i class="bi bi-database"></i> Data updates every 30s
+                    </span>
+                    <span class="text-muted">
+                        <i class="bi bi-info-circle"></i>
+                        <a href="#" class="footer-link">Help & Documentation</a>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Dashboard JavaScript -->
+    <script src="dashboard.js"></script>
+</body>
+</html>

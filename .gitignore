@@ -58,3 +58,8 @@ logs/
 # JVM crash logs
 hs_err_pid*
 settings.local.json
+
+# Docker & Environment
+.env
+.env.local
+.env.*.local
